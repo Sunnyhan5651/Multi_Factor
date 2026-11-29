@@ -3,10 +3,11 @@
   JKP 팩터 구성 규칙: 특성 기준 3분위 → 상위 1/3 롱, 하위 1/3 숏,
                       각 레그는 capped value-weight (시총 가중, 단 유니버스 시총 80% 분위수에서 상한)
 
-  A. Portfolio Combination : JKP 방식 그대로 — 특성 팩터 → 테마 팩터(평균) → 5개 테마 동일비중 합
-  B. Signal Combination    : 테마 점수 평균(composite) 하나로 capped-VW 3분위 롱숏
-  C1. Exposure Targeting    : 5개 테마 노출을 모두 같은 값으로 맞추는 최소 크기 포트폴리오
+  A. Portfolio Combination : JKP 방식 — 특성 팩터 → 테마 팩터(평균) → 테마 가중 합
+  B. Signal Combination    : 테마 점수 가중평균(composite) 하나로 capped-VW 3분위 롱숏
+  C1. Exposure Targeting    : 테마 노출을 테마 가중치 비율대로 맞추는 최소 크기 포트폴리오
   C2. C1 + Size/Beta/Sector 노출 0
+  테마 가중치는 IS 에서 추정 (pipeline.estimate_theme_weights)
 """
 from __future__ import annotations
 
@@ -35,14 +36,22 @@ def capped_vw_ls(score: pd.Series, cap: pd.Series, nq: int = 3, cap_pct: float =
     return w
 
 
+def _w(weights) -> pd.Series:
+    """테마 가중치 (None = 동일가중)."""
+    if weights is None:
+        return pd.Series(1 / len(FACTORS), index=FACTORS)
+    w = pd.Series(weights).reindex(FACTORS).fillna(0.0)
+    return w / w.sum()
+
+
 def theme_weights(g: pd.DataFrame, theme: str, nq: int = 3, cap_pct: float = 0.8) -> pd.Series:
     """JKP 테마 팩터 = 테마 내 특성 팩터들의 동일비중 평균."""
     ws = [capped_vw_ls(g[c], g["CAP"], nq, cap_pct) for c, _ in THEMES[theme] if g[c].notna().sum() > 30]
     return sum(ws) / len(ws)
 
 
-def composite(g: pd.DataFrame) -> pd.Series:
-    c = g[FACTORS].mean(axis=1)
+def composite(g: pd.DataFrame, weights=None) -> pd.Series:
+    c = g[FACTORS] @ _w(weights)
     return (c - c.mean()) / c.std()
 
 
@@ -74,19 +83,23 @@ def theme_factor(theme: str, nq=3, cap_pct=0.8) -> Callable:
     return lambda g: theme_weights(g, theme, nq, cap_pct)
 
 
-def portfolio_combination(nq=3, cap_pct=0.8, regross=True) -> Callable:
+def portfolio_combination(nq=3, cap_pct=0.8, regross=True, weights=None) -> Callable:
+    tw = _w(weights)
+
     def fn(g):
-        w = sum(theme_weights(g, t, nq, cap_pct) for t in FACTORS) / len(FACTORS)
+        w = sum(tw[t] * theme_weights(g, t, nq, cap_pct) for t in FACTORS if tw[t] > 0)
         return normalize_gross(w) if regross else w
     return fn
 
 
-def signal_combination(nq=3, cap_pct=0.8) -> Callable:
-    return lambda g: capped_vw_ls(composite(g), g["CAP"], nq, cap_pct)
+def signal_combination(nq=3, cap_pct=0.8, weights=None) -> Callable:
+    return lambda g: capped_vw_ls(composite(g, weights), g["CAP"], nq, cap_pct)
 
 
-def targeted(neutral: bool) -> Callable:
-    return lambda g: target_exposure(g, {f: 1.0 for f in FACTORS}, neutral)
+def targeted(neutral: bool, weights=None) -> Callable:
+    """목표 노출 = 테마 가중치 (동일가중이면 모든 테마 같은 노출)."""
+    tw = _w(weights)
+    return lambda g: target_exposure(g, tw.to_dict(), neutral)
 
 
 def pure_theme(theme: str) -> Callable:
