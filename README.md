@@ -147,7 +147,49 @@ OOS에서 Static 대비 차이의 t값: Factor Momentum −0.02, FM + Factor Ris
 
 ---
 
-## 6. 실행 방법
+## 6. JKP 벤치마크 검증 — 왜 성과가 기대보다 약한가
+
+JKP가 공개한 **한국 팩터 수익률**(jkpfactors.com, KOSPI+KOSDAQ 전체, capped value-weight)과 우리 팩터를 겹치는 기간 **2016-05 ~ 2024-12 (104개월)** 동안 비교했습니다. Sharpe는 모두 비용 전입니다.
+
+| 테마 | 우리–JKP 상관 | Sharpe 우리 | Sharpe JKP (같은 기간) | JKP 장기 Sharpe (1995~2016-04) |
+|---|---:|---:|---:|---:|
+| VALUE | **0.87** | 0.31 | 0.44 | 0.67 |
+| PROFIT | 0.76 | 0.19 | 0.24 | 0.47 |
+| INVEST | 0.57 | 0.07 | 0.08 | 0.10 |
+| MOMENTUM | **0.89** | 0.23 | 0.11 | 0.09 |
+| LOWRISK | **0.88** | 0.05 | 0.20 | 0.26 |
+
+![](results/benchmark/fig1_theme_vs_jkp.png)
+
+**JKP 한국 13개 테마: 장기 vs 최근**
+
+| JKP 테마 | 장기 1995~2016 | 최근 2016~2024 | 사용 |
+|---|---:|---:|:---:|
+| value | 0.67 | 0.44 | ✔ |
+| quality | 0.63 | **0.04** | |
+| profitability | 0.47 | 0.24 | ✔ |
+| short_term_reversal | 0.34 | 0.37 | |
+| accruals | 0.29 | 0.08 | |
+| low_risk | 0.26 | 0.20 | ✔ |
+| profit_growth | 0.16 | -0.07 | |
+| investment | 0.10 | 0.08 | ✔ |
+| momentum | 0.09 | 0.11 | ✔ |
+| seasonality | 0.07 | 0.25 | |
+| debt_issuance | 0.03 | 0.21 | |
+| low_leverage | -0.03 | -0.06 | |
+| size | -0.05 | 0.19 | |
+
+### 결론
+1. **구현은 맞습니다.** 우리 팩터와 JKP 팩터의 상관이 테마 기준 0.57~0.89, 특성 기준 0.58~0.90입니다. 유니버스가 다른데도(우리: KOSPI 상위 500 / JKP: 한국 전체) JKP 방식을 제대로 재현했습니다.
+2. **원인 ① 시장 국면: 최근 한국에서는 JKP 팩터 자체가 약했습니다.** 우리가 쓴 5개 테마의 JKP 평균 Sharpe는 장기 0.32에서 최근 0.21로 떨어졌습니다. 특히 quality(0.63 → 0.04), profitability(0.47 → 0.24), value(0.67 → 0.44)가 크게 약해졌습니다. 우리가 아니라 시장의 문제입니다.
+3. **원인 ② 테마 선택: MOMENTUM·INVEST는 한국에서 원래 약합니다.** JKP 한국 장기 Sharpe가 각각 0.09, 0.10입니다. 미국 문헌의 대표 테마를 골랐지만, 한국에서는 장기적으로도 프리미엄이 작았습니다.
+4. **원인 ③ 구현 차이(일부):** LOWRISK는 우리가 0.05, JKP가 0.20입니다. 1개월 변동성 특성(`rvol_21d`)이 우리 쪽에서 −0.10으로 약했습니다. 반대로 MOMENTUM은 우리가 더 좋습니다(0.23 vs 0.11). 차이의 원인으로는 유니버스 차이(KOSDAQ·소형주 제외)와 fallback 데이터의 시가총액 근사를 의심하고 있으며, 검증은 하지 않았습니다.
+
+**개선 방향**: 테마를 다시 고른다면 최근 성과가 아니라 **표본 이전(1995~2016) JKP 한국 장기 Sharpe**를 기준으로 골라야 look-ahead가 없습니다. 그 기준으로는 value, quality, profitability, short-term reversal, accruals, low_risk가 상위 6개입니다.
+
+---
+
+## 7. 실행 방법
 
 ```bash
 pip install -r requirements.txt
@@ -156,6 +198,7 @@ cp config.example.json config.json         # KRX_API_KEY, DART_API_KEY 입력 (�
 python scripts/00_fetch_data.py            # 가격(KRX→fallback) + 섹터 + DART 재무
 python scripts/01_multifactor.py           # 실습1 → results/practice1/
 python scripts/02_factor_allocation.py     # 실습2 → results/practice2/
+python scripts/03_jkp_benchmark.py         # JKP 한국 팩터와 비교 → results/benchmark/
 ```
 
 ```
@@ -172,7 +215,7 @@ mfactor/
   metrics.py, plots.py, pipeline.py
 ```
 
-## 7. 한계
+## 8. 한계
 
 - **데이터**: 결과는 가격 fallback 기준입니다. 시가총액은 수정주가 × 현재 주식수로 근사했고, 섹터는 현재 분류를 과거에도 적용했습니다.
 - **JKP와의 차이**: JKP의 13개 테마 중 5개만 사용했고, DART 주요계정(자산·부채·자본·매출·영업이익·순이익)으로 특성을 근사했습니다. JKP의 베이지안 계층 모형(테마 내 shrinkage)은 발표 범위를 넘어 생략했습니다.
