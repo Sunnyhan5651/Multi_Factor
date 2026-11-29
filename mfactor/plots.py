@@ -21,17 +21,15 @@ def _style(ax):
 
 def cumulative(series: Dict[str, pd.Series], path: Path, title: str, vol_scale: Optional[float] = None,
                shade: Optional[str] = None):
-    """누적수익(로그 스케일). vol_scale 지정 시 전 기간 실현변동성을 해당 값으로 맞춰 비교."""
+    """누적수익 (1원 투자 시 가치). vol_scale 지정 시 전 기간 실현변동성을 해당 값으로 맞춰 비교."""
     fig, ax = plt.subplots(figsize=(10, 5))
     for i, (k, r) in enumerate(series.items()):
         r = r.dropna()
         if vol_scale:
             r = r * vol_scale / (r.std() * np.sqrt(12))
         ax.plot((1 + r).cumprod(), label=k, color=PALETTE[i % len(PALETTE)], lw=1.6)
-    ax.set_yscale("log")
-    from matplotlib.ticker import FuncFormatter, NullFormatter
-    ax.yaxis.set_major_formatter(FuncFormatter(lambda y, _: f"{y:.2f}"))
-    ax.yaxis.set_minor_formatter(NullFormatter())
+    ax.axhline(1.0, color="black", lw=0.6)
+    ax.set_ylabel("growth of 1")
     if shade:
         ax.axvline(pd.Timestamp(shade), color="grey", ls="--", lw=1)
         ax.text(pd.Timestamp(shade), ax.get_ylim()[1], "  OOS →", va="top", color="grey")

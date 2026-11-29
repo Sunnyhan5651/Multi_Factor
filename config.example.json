@@ -1,3 +1,4 @@
 {
-  "KRX_API_KEY": "여기에_KRX_Open_API_인증키_입력"
+  "KRX_API_KEY": "여기에_KRX_Open_API_인증키_입력",
+  "DART_API_KEY": "여기에_DART_Open_API_인증키_입력"
 }
