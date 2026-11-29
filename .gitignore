@@ -1,0 +1,11 @@
+# secrets
+config.json
+.env
+# data cache (KRX 원자료는 재배포하지 않음)
+data/
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
