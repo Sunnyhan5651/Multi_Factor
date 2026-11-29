@@ -63,6 +63,7 @@ def main():
     models = {"Static": bt(al.static),
               f"FactorMomentum(L={L_fm})": bt(al.factor_momentum, L=L_fm),
               f"FM+FactorRisk(L={L_fr},w={w_fr})": bt(al.fm_risk, L=L_fr, window=w_fr)}
+    pd.DataFrame({k: v["net"] for k, v in models.items()}).to_csv(OUT / "allocation_returns_net.csv")
     tbl = {}
     for lab, sel in [("IS", IS), ("OOS", OOS)]:
         tbl[lab] = metrics.table({k: sel(v["net"]) for k, v in models.items()},

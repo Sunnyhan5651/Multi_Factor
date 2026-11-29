@@ -63,6 +63,7 @@ def main():
     })
     res = {k: pf.run(panel, s, p.cost_bps) for k, s in strategies.items()}
     perf = split_table(res, p)
+    pd.DataFrame({k: v["net"] for k, v in res.items()}).to_csv(OUT / "returns_net.csv")
     perf.to_csv(OUT / "performance_is_oos.csv")
 
     # 가중치 추정 방법 비교 (C2 기준)
